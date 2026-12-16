@@ -1,0 +1,27 @@
+name: Refresh URnetwork residential nodes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: urnetwork-residential-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out refresh runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refresh nodes, publish to Sub-Store, and verify remote content
+        shell: pwsh
+        env:
+          UR_ACCOUNTS_GZIP_B64: ${{ secrets.UR_ACCOUNTS_GZIP_B64 }}
+          UR_PUBLISH_CONFIG_JSON: ${{ secrets.UR_PUBLISH_CONFIG_JSON }}
+        run: ./scripts/refresh-cloud.ps1

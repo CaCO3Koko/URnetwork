@@ -1,0 +1,10 @@
+# Private runtime inputs: supplied by GitHub Actions Secrets only
+accounts.json
+publish.config.json
+
+# Generated node credentials and transient outputs
+nodes-clash.yaml
+nodes-residential.yaml
+nodes-singbox.json
+nodes.txt
+*.log
