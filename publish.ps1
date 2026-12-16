@@ -1,5 +1,11 @@
 param([string]$Backend,[string]$SubName,[string]$File,[switch]$DryRun,[switch]$NoVerify)
 $ErrorActionPreference='Stop'
+function Get-OptionalProperty($Object,[string]$Name){
+  if($null -eq $Object){ return $null }
+  $property=$Object.PSObject.Properties[$Name]
+  if($null -eq $property){ return $null }
+  return $property.Value
+}
 $d=if($PSScriptRoot){$PSScriptRoot}else{(Get-Location).Path}
 $cfgPath=Join-Path $d 'publish.config.json'
 if(-not $Backend -or -not $SubName){
@@ -25,14 +31,19 @@ $uri=$Backend.TrimEnd('/') + '/api/sub/' + $enc
 if($DryRun){ 'DRY RUN -> PATCH subscription "' + $SubName + '" (' + $count + ' proxies, ' + $yaml.Length + ' chars)'; return }
 $p=@{}; if($proxy){ $p['Proxy']=$proxy }
 $r=Invoke-RestMethod -Uri $uri -Method Patch -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60 @p
-if($r.code -and $r.code -ne 0 -and -not $r.data){ throw ('substore rejected PATCH with code ' + $r.code) }
+$rCode=Get-OptionalProperty $r 'code'
+$rData=Get-OptionalProperty $r 'data'
+if($rCode -and $rCode -ne 0 -and -not $rData){ throw ('substore rejected PATCH with code ' + $rCode) }
 'PATCH sent: ' + $count + ' proxies, ' + $yaml.Length + ' chars'
 if(-not $NoVerify){
   Start-Sleep -Seconds 2
   $g=Invoke-RestMethod -Uri $uri -Method Get -TimeoutSec 40 @p
-  if($g.code -and $g.code -ne 0 -and -not $g.data){ throw ('substore rejected GET with code ' + $g.code) }
-  if($null -eq $g.data -or $null -eq $g.data.content){ throw 'VERIFY FAILED: remote response has no content' }
-  $remote=([string]$g.data.content -replace "`r`n","`n")
+  $gCode=Get-OptionalProperty $g 'code'
+  $gData=Get-OptionalProperty $g 'data'
+  if($gCode -and $gCode -ne 0 -and -not $gData){ throw ('substore rejected GET with code ' + $gCode) }
+  $remoteValue=Get-OptionalProperty $gData 'content'
+  if($null -eq $remoteValue){ throw 'VERIFY FAILED: remote response has no content' }
+  $remote=([string]$remoteValue -replace "`r`n","`n")
   if($remote.Length -gt 0 -and $remote[0] -eq [char]0xFEFF){ $remote=$remote.Substring(1) }
   $rc=@($remote -split "`n" | Where-Object { $_ -match 'type: http' }).Count
   'remote now: ' + $rc + ' proxies, ' + $remote.Length + ' chars'
